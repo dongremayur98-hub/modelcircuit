@@ -1,0 +1,14 @@
+# Public model name (what clients send as "model") -> provider + upstream model id.
+models:
+  gpt-4o-mini:
+    provider: openai
+    upstream_model: gpt-4o-mini
+  gpt-4o:
+    provider: openai
+    upstream_model: gpt-4o
+  gemini-2.0-flash:
+    provider: gemini
+    upstream_model: gemini-2.0-flash
+  gemini-1.5-pro:
+    provider: gemini
+    upstream_model: gemini-1.5-pro
