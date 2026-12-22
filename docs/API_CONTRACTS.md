@@ -180,8 +180,9 @@ class ProviderAdapter(Protocol):
     async def chat(self, req: ChatCompletionRequest, upstream_model: str) -> dict[str, Any]:
         """Returns an OpenAI-format chat.completion dict. Raises GatewayError."""
 
-    def stream_chat(self, req: ChatCompletionRequest, upstream_model: str
-                    ) -> AsyncIterator[dict[str, Any]]:
+    def stream_chat(
+        self, req: ChatCompletionRequest, upstream_model: str
+    ) -> AsyncIterator[dict[str, Any]]:
         """Yields OpenAI chat.completion.chunk dicts; last chunk carries usage, empty choices.
         Errors before the first chunk are raised from the first __anext__."""
 
@@ -198,8 +199,9 @@ class Route:
     upstream_model: str
     # planned (6): model_id, price, max_output_tokens
 
+
 class RoutingEngine(Protocol):
-    def resolve(self, alias: str) -> Route: ...                       # built
+    def resolve(self, alias: str) -> Route: ...  # built
     def candidates(self, alias: str, tenant_id: str) -> list[Route]:  # planned (6/8)
         """Ordered by priority, skipping disabled models and open circuits."""
 ```
@@ -214,9 +216,12 @@ class AuthContext:
     rpm_limit: int
     # planned (6): tpm_limit, max_concurrency
 
+
 class AuthenticationService(Protocol):
-    async def authenticate(self, raw_key: str) -> AuthContext: ...   # 401 or 503 (fail closed)
-    async def revoke(self, api_key_id: str) -> None: ...             # planned (5): sets revoked_at + cache invalidation
+    async def authenticate(self, raw_key: str) -> AuthContext: ...  # 401 or 503 (fail closed)
+    async def revoke(
+        self, api_key_id: str
+    ) -> None: ...  # planned (5): sets revoked_at + cache invalidation
 ```
 
 ### PolicyEngine [planned (6)]
@@ -248,7 +253,8 @@ class BudgetService(Protocol):
 
 ```python
 class UsageRecorder(Protocol):
-    def record_nowait(self, event: UsageEvent) -> None: ...   # built: one row per request
-    async def drain(self) -> None: ...                        # built: on shutdown
+    def record_nowait(self, event: UsageEvent) -> None: ...  # built: one row per request
+    async def drain(self) -> None: ...  # built: on shutdown
+
     # planned (7): one row per provider attempt, with cost and outcome; bounded queue
 ```
