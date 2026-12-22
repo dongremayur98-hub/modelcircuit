@@ -41,4 +41,4 @@ Things that span several files:
 
 ## Docs
 
-`docs/` holds the design/status material (untracked at time of writing): `PROJECT_STATUS.md`, `DEVIATIONS.md` (known defects and planned fixes by phase, e.g. retry safety on 500/502/504, no budgets, fail-open limiter), `API_CONTRACTS.md`, `DATABASE.md`. Check `DEVIATIONS.md` before changing retry, rate-limit or usage behavior, since those are known-incomplete areas with planned phases. The docs reference an `ENGINEERING_PLAN.md` that doesn't exist yet.
+`docs/` holds the design/status material: `PROJECT_STATUS.md`, `DEVIATIONS.md` (known defects and planned fixes by phase, e.g. retry safety on 500/502/504, no budgets, fail-open limiter), `API_CONTRACTS.md`, `DATABASE.md`. Check `DEVIATIONS.md` before changing retry, rate-limit or usage behavior, since those are known-incomplete areas with planned phases. The docs reference an `ENGINEERING_PLAN.md` that doesn't exist yet.
