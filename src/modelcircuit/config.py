@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     upstream_max_retries: int = Field(default=2, ge=0, le=5)
     upstream_retry_base_delay_s: float = 0.25
 
+    # Budget reservations: an unfinished request's hold is returned after this long.
+    budget_reservation_ttl_s: int = 360
+    budget_sweep_interval_s: float = 30.0
+
     # Auth cache TTL (API key -> tenant) in Redis
     auth_cache_ttl_s: int = 60
 

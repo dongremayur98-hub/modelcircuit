@@ -38,7 +38,7 @@ Status: **Draft for review**. Each item is marked **[built]** (exists in `c3bc19
 | 400 | `invalid_request_error` | `upstream_bad_request` | Provider rejected the request (400/413/422) | built |
 | 400 | `invalid_request_error` | `unsupported_for_provider` | Feature not supported by the routed provider (e.g. tools on Gemini) | built |
 | 401 | `invalid_request_error` | `invalid_api_key` | Missing, malformed, unknown, revoked key or inactive tenant | built |
-| 402 | `insufficient_quota` | `budget_exceeded` | Tenant budget cannot cover the reservation. 402 rather than OpenAI's 429, so SDKs don't auto-retry it (documented difference) | planned (7) |
+| 402 | `insufficient_quota` | `budget_exceeded` | Tenant budget cannot cover the reservation. 402 rather than OpenAI's 429, so SDKs don't auto-retry it (documented difference) | built (7) |
 | 403 | `permission_error` | `model_not_permitted` | Tenant isn't allowed to use this model alias | planned (6) |
 | 404 | `invalid_request_error` | `model_not_found` | Unknown model alias | built |
 | 413 | `invalid_request_error` | `request_too_large` | Body over the configured size limit | planned (6) |
@@ -52,7 +52,7 @@ Status: **Draft for review**. Each item is marked **[built]** (exists in `c3bc19
 | 502 | `upstream_error` | `upstream_not_found` | Provider says the upstream model doesn't exist | built |
 | 502 | `upstream_error` | `upstream_stream_error` | Stream broke or sent invalid data | built |
 | 503 | `server_error` | `provider_not_configured` | No credentials configured for the routed provider | built |
-| 503 | `server_error` | `policy_unavailable` | Auth/budget/limit store unreachable → fail closed | planned (5–7) |
+| 503 | `server_error` | `policy_unavailable` | Auth/budget/limit store unreachable → fail closed | built for budgets (7); auth/limits planned (5–6) |
 | 503 | `upstream_error` | `circuit_open` | All candidate providers have open circuit breakers | planned (8) |
 | 504 | `upstream_error` | `upstream_timeout` | Provider timed out | built |
 
@@ -80,7 +80,7 @@ drops a stream.
 | `user` | string | no | | Forwarded to OpenAI |
 | *any other field* | any | no | | Passed through to OpenAI untouched; for Gemini see compatibility notes |
 
-**Planned (7):** if neither `max_tokens` nor `max_completion_tokens` is sent, the gateway sets
+**Built (7), budgeted tenants only:** if neither `max_tokens` nor `max_completion_tokens` is sent, the gateway sets
 `max_tokens` to the model's configured cap so the budget reservation has an upper bound.
 
 ### Example: non-streamed
@@ -235,7 +235,7 @@ class PolicyEngine(Protocol):
         """Frees the concurrency slot and corrects the TPM counter."""
 ```
 
-### BudgetService [planned (7)]
+### BudgetService [built (7), `budget/service.py`]
 
 ```python
 class BudgetService(Protocol):

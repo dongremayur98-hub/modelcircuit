@@ -1,6 +1,7 @@
 """Maps the public model name a client sends to a provider and upstream model."""
 
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 
 import yaml
@@ -15,6 +16,14 @@ class Route:
     public_model: str
     provider: str
     upstream_model: str
+    # Prices in micro-USD per 1M tokens (integers; money is never a float).
+    input_price_per_mtok: int
+    output_price_per_mtok: int
+    max_output_tokens: int
+
+
+def _micros(usd: object) -> int:
+    return int(Decimal(str(usd)) * 1_000_000)
 
 
 class ModelRouter:
@@ -33,6 +42,9 @@ class ModelRouter:
                 public_model=name,
                 provider=provider,
                 upstream_model=spec.get("upstream_model", name),
+                input_price_per_mtok=_micros(spec["input_usd_per_mtok"]),
+                output_price_per_mtok=_micros(spec["output_usd_per_mtok"]),
+                max_output_tokens=int(spec["max_output_tokens"]),
             )
         return cls(routes)
 

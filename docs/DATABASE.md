@@ -121,7 +121,7 @@ computed at request time, so history is unaffected.
 | alias_id | INT | FK → model_aliases, PK part |
 | created_at | TIMESTAMPTZ | NN |
 
-### 3.8 `budgets` [planned, Phase 7]
+### 3.8 `budgets` [built, Phase 7]
 
 | Column | Type | Constraints | Notes |
 |---|---|---|---|
@@ -134,7 +134,7 @@ computed at request time, so history is unaffected.
 | | | UQ (tenant_id, period_start) | |
 | | | CHECK (spent_micros + reserved_micros ≤ limit_micros) **not** enforced as a constraint | Settlement may overshoot slightly when actual > estimate (see §5); enforced on reserve instead |
 
-### 3.9 `budget_reservations` [planned, Phase 7]
+### 3.9 `budget_reservations` [built, Phase 7]
 
 | Column | Type | Constraints | Notes |
 |---|---|---|---|
@@ -184,7 +184,7 @@ One row per **provider attempt** (fallback → several rows per request).
 | status_code / error_type | INT / VARCHAR | | built |
 | outcome | VARCHAR(16) | NN, CHECK in (`success`,`definite_failure`,`uncertain`) | planned (8) |
 | prompt_tokens / completion_tokens / total_tokens | INT | NN | built |
-| cost_micros | BIGINT | NN, default 0 | planned (7) |
+| cost_micros | BIGINT | NN, default 0 | built (7, migration 0002) |
 | cost_is_estimate | BOOLEAN | NN | planned: true when provider gave no usage |
 | latency_ms | INT | NN | built |
 | created_at | TIMESTAMPTZ | NN, IX | built; IX (tenant_id, created_at) planned for usage queries |

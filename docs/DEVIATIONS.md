@@ -37,7 +37,7 @@ operability; **Low** = polish.
 | # | Sev | Finding | Where | Planned fix (phase) |
 |---|---|---|---|---|
 | F1 | High | Retries `500/502/504` and `httpx.RemoteProtocolError`. In these cases the provider may already have processed (and billed) the request. The comment "errors raised before the upstream has seen the request" is wrong for `RemoteProtocolError` | `providers/base.py:17-19` | Phase 8: retry only definite-not-processed outcomes; classify others as *uncertain* (see ENGINEERING_PLAN §11) |
-| F2 | High | No budgets or cost tracking: a tenant can spend without limit | — | Phase 7 |
+| F2 | High | ~~No budgets~~ Built in Phase 7. **Remaining:** a tenant with `monthly_budget_micros = NULL` is still unlimited (opt-in); stale auth cache can ignore a new limit for up to 60 s | `budget/`, `chat.py` | Decide: require a budget for every tenant? |
 | F3 | Medium | Rate limiter fails open (see D4) | `ratelimit/redis_limiter.py` | Phase 6 |
 | F4 | Medium | Only RPM; no TPM, no concurrency cap. Fixed window allows up to 2× burst at a window boundary | `ratelimit/redis_limiter.py` | Phase 6 (sliding window / GCRA, TPM, concurrency leases) |
 | F5 | Medium | No total request deadline. `read=120s` is per read, so a stream that trickles bytes can run forever | `main.py:56-61` | Phase 8: total deadline + time-to-first-token deadline |
@@ -62,3 +62,25 @@ operability; **Low** = polish.
 - Upstream 401/403 become `502` (never blamed on the client).
 - Pure-ASGI request-ID middleware (does not buffer streams).
 - 37 tests, all with mocked providers; ruff + mypy `--strict` clean.
+
+## 5. Phase 7 behavior to review (budgets)
+
+Choices made while building Phase 7 that go beyond or differ from DATABASE §5:
+
+- **Budgets are opt-in.** `tenants.monthly_budget_micros` NULL = no enforcement, so existing tenants
+  and tests keep working. `create_api_key.py --budget-usd` / `set_budget.py` set it.
+- **Cost rounds up** (`ceil`), not `//` as DATABASE §1 says, so rounding never undercharges.
+- **Failure accounting.** Failed before any output → hold released, nothing charged. Success or
+  mid-stream failure/disconnect → charged actual usage, or the full reservation estimate (flagged
+  `cost_is_estimate`) if the provider reported none. Uncertain upstream outcomes (F1: a 5xx the
+  provider may have billed) are still released until Phase 8 classifies them.
+- **Crash between reserve and settle:** the sweeper returns the hold after
+  `MC_BUDGET_RESERVATION_TTL_S` (360 s) and the spend is **not** recorded (undercharge).
+- **Reservation TTL vs. streams:** no total deadline yet (F5), so a stream longer than the TTL gets
+  its hold swept; settle still charges the actual cost afterwards, but the budget was briefly
+  under-reserved.
+- **Prices in `config/models.yaml` are unverified** (from memory); check before trusting costs.
+- A budgeted request has `max_tokens` injected/lowered to the model cap. Not applied to
+  unbudgeted tenants.
+- Mid-month limit change: `set_budget.py` updates the current row; otherwise the row keeps the
+  limit it was created with.

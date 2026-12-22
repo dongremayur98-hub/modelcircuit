@@ -11,6 +11,12 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from modelcircuit.api.deps import require_api_key
 from modelcircuit.auth.api_keys import AuthContext
+from modelcircuit.budget.pricing import (
+    apply_output_cap,
+    cost_micros,
+    estimate_prompt_tokens,
+)
+from modelcircuit.budget.service import BudgetService
 from modelcircuit.errors import GatewayError, error_body
 from modelcircuit.logging import get_request_id
 from modelcircuit.providers.base import Provider
@@ -44,19 +50,39 @@ async def chat_completions(
             "provider_not_configured",
         )
 
+    request_id = get_request_id()
+    reservation = None
+    if auth.monthly_budget_micros is not None:
+        # Reserve the worst-case cost before spending anything. Fails closed (402 / 503).
+        max_out = apply_output_cap(body, route.max_output_tokens)
+        estimate = max(
+            1,
+            cost_micros(estimate_prompt_tokens(body), route.input_price_per_mtok)
+            + cost_micros(max_out, route.output_price_per_mtok),
+        )
+        budgets: BudgetService = state.budgets
+        reservation = await budgets.reserve(
+            auth.tenant_id, request_id, estimate, auth.monthly_budget_micros
+        )
+
     recorder: UsageRecorder = state.recorder
     event = UsageEvent(
-        request_id=get_request_id(),
+        request_id=request_id,
         tenant_id=auth.tenant_id,
         api_key_id=auth.api_key_id,
         model=route.public_model,
         provider=route.provider,
         upstream_model=route.upstream_model,
         stream=body.stream,
+        input_price_per_mtok=route.input_price_per_mtok,
+        output_price_per_mtok=route.output_price_per_mtok,
+        reservation=reservation,
     )
     start = time.perf_counter()
 
-    def finish(status: int, error_type: str | None = None) -> None:
+    def finish(status: int, error_type: str | None = None, *, billable: bool = True) -> None:
+        # billable=False: failed before any output, so the budget hold is returned in full.
+        event.billable = billable
         event.status_code = status
         event.error_type = error_type
         event.latency_ms = int((time.perf_counter() - start) * 1000)
@@ -66,10 +92,10 @@ async def chat_completions(
         try:
             data = await provider.chat(body, route.upstream_model)
         except GatewayError as exc:
-            finish(exc.status_code, exc.code or exc.type)
+            finish(exc.status_code, exc.code or exc.type, billable=False)
             raise
         except Exception:
-            finish(500, "internal_error")
+            finish(500, "internal_error", billable=False)
             raise
         event.set_usage(data.get("usage"))
         finish(200)
@@ -83,10 +109,10 @@ async def chat_completions(
     except StopAsyncIteration:
         first = None
     except GatewayError as exc:
-        finish(exc.status_code, exc.code or exc.type)
+        finish(exc.status_code, exc.code or exc.type, billable=False)
         raise
     except Exception:
-        finish(500, "internal_error")
+        finish(500, "internal_error", billable=False)
         raise
 
     return StreamingResponse(

@@ -1,5 +1,7 @@
 """App factory. Run with: uvicorn --factory modelcircuit.main:create_app"""
 
+import asyncio
+import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -13,6 +15,7 @@ from modelcircuit import __version__
 from modelcircuit.api import health
 from modelcircuit.api import v1 as api_v1
 from modelcircuit.auth.api_keys import ApiKeyAuthenticator
+from modelcircuit.budget.service import BudgetService
 from modelcircuit.config import Settings, get_settings
 from modelcircuit.db.session import create_engine, create_sessionmaker
 from modelcircuit.errors import (
@@ -46,6 +49,17 @@ def build_providers(settings: Settings, client: httpx.AsyncClient) -> dict[str, 
     return providers
 
 
+async def _sweep_loop(budgets: BudgetService, interval_s: float) -> None:
+    while True:
+        await asyncio.sleep(interval_s)
+        try:
+            swept = await budgets.sweep_expired()
+            if swept:
+                log.warning("budget_reservations_expired", count=swept)
+        except Exception:
+            log.exception("budget_sweep_failed")
+
+
 def create_app(settings: Settings | None = None, *, redis_client: Redis | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level, settings.log_json)
@@ -67,7 +81,8 @@ def create_app(settings: Settings | None = None, *, redis_client: Redis | None =
         engine = create_engine(settings.database_url)
         sessionmaker = create_sessionmaker(engine)
         redis = redis_client or Redis.from_url(settings.redis_url, decode_responses=True)
-        recorder = UsageRecorder(sessionmaker)
+        budgets = BudgetService(sessionmaker, settings.budget_reservation_ttl_s)
+        recorder = UsageRecorder(sessionmaker, budgets)
 
         app.state.settings = settings
         app.state.engine = engine
@@ -80,11 +95,18 @@ def create_app(settings: Settings | None = None, *, redis_client: Redis | None =
         )
         app.state.rate_limiter = RedisRateLimiter(redis)
         app.state.recorder = recorder
+        app.state.budgets = budgets
 
         log.info("startup", version=__version__, providers=sorted(app.state.providers))
+        sweeper = asyncio.create_task(
+            _sweep_loop(budgets, settings.budget_sweep_interval_s), name="budget-sweeper"
+        )
         try:
             yield
         finally:
+            sweeper.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await sweeper
             await recorder.drain()
             await http.aclose()
             if redis_client is None:

@@ -1,14 +1,30 @@
-# Public model name (what clients send as "model") -> provider + upstream model id.
+# Public model name (what clients send as "model") -> provider, upstream model and pricing.
+#
+# Prices are USD per 1M tokens; max_output_tokens caps the output a budget reservation must cover.
+# NOTE: prices and caps below are from memory and NOT verified against the providers' current
+# price lists (same open item as DEVIATIONS F10). Check them before relying on cost numbers.
 models:
   gpt-4o-mini:
     provider: openai
     upstream_model: gpt-4o-mini
+    input_usd_per_mtok: 0.15
+    output_usd_per_mtok: 0.60
+    max_output_tokens: 16384
   gpt-4o:
     provider: openai
     upstream_model: gpt-4o
+    input_usd_per_mtok: 2.50
+    output_usd_per_mtok: 10.00
+    max_output_tokens: 16384
   gemini-2.0-flash:
     provider: gemini
     upstream_model: gemini-2.0-flash
+    input_usd_per_mtok: 0.10
+    output_usd_per_mtok: 0.40
+    max_output_tokens: 8192
   gemini-1.5-pro:
     provider: gemini
     upstream_model: gemini-1.5-pro
+    input_usd_per_mtok: 1.25
+    output_usd_per_mtok: 5.00
+    max_output_tokens: 8192

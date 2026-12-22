@@ -33,6 +33,8 @@ class AuthContext:
     tenant_id: str
     api_key_id: str
     rpm_limit: int
+    # Monthly spend cap in micro-USD; None = no budget enforced.
+    monthly_budget_micros: int | None = None
 
 
 def invalid_key_error() -> GatewayError:
@@ -65,7 +67,7 @@ class ApiKeyAuthenticator:
         async with self._sessionmaker() as session:
             row = (
                 await session.execute(
-                    select(ApiKey.id, Tenant.id, Tenant.rpm_limit)
+                    select(ApiKey.id, Tenant.id, Tenant.rpm_limit, Tenant.monthly_budget_micros)
                     .join(Tenant, ApiKey.tenant_id == Tenant.id)
                     .where(
                         ApiKey.key_hash == key_hash,
@@ -77,7 +79,12 @@ class ApiKeyAuthenticator:
         if row is None:
             raise invalid_key_error()
 
-        ctx = AuthContext(tenant_id=str(row[1]), api_key_id=str(row[0]), rpm_limit=row[2])
+        ctx = AuthContext(
+            tenant_id=str(row[1]),
+            api_key_id=str(row[0]),
+            rpm_limit=row[2],
+            monthly_budget_micros=row[3],
+        )
         await self._cache_set(key_hash, ctx)
         return ctx
 
@@ -103,10 +110,16 @@ class ApiKeyAuthenticator:
 
 
 async def create_tenant_with_key(
-    session: AsyncSession, tenant_name: str, rpm_limit: int = 60, key_name: str | None = None
+    session: AsyncSession,
+    tenant_name: str,
+    rpm_limit: int = 60,
+    key_name: str | None = None,
+    monthly_budget_micros: int | None = None,
 ) -> tuple[Tenant, str]:
     """Creates a tenant and its first API key. Returns the raw key, which is not stored."""
-    tenant = Tenant(name=tenant_name, rpm_limit=rpm_limit)
+    tenant = Tenant(
+        name=tenant_name, rpm_limit=rpm_limit, monthly_budget_micros=monthly_budget_micros
+    )
     raw_key = generate_api_key()
     session.add(tenant)
     await session.flush()
