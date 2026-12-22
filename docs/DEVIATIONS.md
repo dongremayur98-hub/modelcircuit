@@ -21,10 +21,10 @@ to fix in a later phase.
 
 | # | Plan says | Code does | Recommendation |
 |---|---|---|---|
-| D1 | `GET /health`, `GET /ready` | `GET /healthz`, `GET /readyz` | Serve `/health` and `/ready` as canonical; keep `z` aliases |
+| D1 | `GET /health`, `GET /ready` | ~~`/healthz`, `/readyz`~~ | **Resolved 2026-12-22:** `/health` and `/ready` canonical, `z` aliases kept |
 | D2 | LiteLLM SDK and/or official provider SDKs | Raw `httpx` adapters | Keep `httpx` for OpenAI + Gemini (see ENGINEERING_PLAN §D4); add an optional LiteLLM adapter later for long-tail providers |
 | D3 | Tenacity or custom retry | Custom bounded retry (`providers/base.py`) | Allowed by plan; keep custom, it encodes our uncertain-outcome rules |
-| D4 | Fail closed when security policies can't be verified | RPM limiter **fails open** when Redis is down (`ratelimit/redis_limiter.py:20`) | Make it configurable (`MC_RATELIMIT_FAIL_MODE=open|closed`), default `closed`. Budgets must always fail closed |
+| D4 | Fail closed when security policies can't be verified | ~~Limiter fails open~~ | **Resolved 2026-12-22:** `MC_RATELIMIT_FAIL_MODE=open|closed`, default `closed` (503 `policy_unavailable`). Budgets always fail closed |
 | D5 | Model catalogue, aliases, routing policies in PostgreSQL | Static `config/models.yaml` | Keep YAML until Phase 6; then move to DB tables with an in-memory cache |
 | D6 | Stack table doesn't list structlog | `structlog` used for JSON logs | Keep: small, well-known, fits OpenTelemetry later |
 | D7 | Docker Compose for local dev | This Mac has no Docker; local runs use Homebrew Postgres 16 + Redis | Keep Compose for CI/other machines; document the brew path as primary local setup |
@@ -37,8 +37,8 @@ operability; **Low** = polish.
 | # | Sev | Finding | Where | Planned fix (phase) |
 |---|---|---|---|---|
 | F1 | High | Retries `500/502/504` and `httpx.RemoteProtocolError`. In these cases the provider may already have processed (and billed) the request. The comment "errors raised before the upstream has seen the request" is wrong for `RemoteProtocolError` | `providers/base.py:17-19` | Phase 8: retry only definite-not-processed outcomes; classify others as *uncertain* (see ENGINEERING_PLAN §11) |
-| F2 | High | ~~No budgets~~ Built in Phase 7. **Remaining:** a tenant with `monthly_budget_micros = NULL` is still unlimited (opt-in); stale auth cache can ignore a new limit for up to 60 s | `budget/`, `chat.py` | Decide: require a budget for every tenant? |
-| F3 | Medium | Rate limiter fails open (see D4) | `ratelimit/redis_limiter.py` | Phase 6 |
+| F2 | High | ~~No budgets~~ Built in Phase 7; budgets are now mandatory (migration 0003, default `MC_DEFAULT_MONTHLY_BUDGET_USD`=10). **Remaining:** a changed limit reaches the gateway after up to 60 s (auth cache) | `budget/`, `chat.py` | Done |
+| F3 | Medium | ~~Rate limiter fails open~~ Resolved with D4 | `ratelimit/redis_limiter.py` | Phase 6 |
 | F4 | Medium | Only RPM; no TPM, no concurrency cap. Fixed window allows up to 2× burst at a window boundary | `ratelimit/redis_limiter.py` | Phase 6 (sliding window / GCRA, TPM, concurrency leases) |
 | F5 | Medium | No total request deadline. `read=120s` is per read, so a stream that trickles bytes can run forever | `main.py:56-61` | Phase 8: total deadline + time-to-first-token deadline |
 | F6 | Medium | If Postgres is down during auth, the client gets `500 server_error` instead of `503` (it does fail closed, but with the wrong status) | `auth/api_keys.py:65-76` | Phase 5 |
@@ -67,8 +67,10 @@ operability; **Low** = polish.
 
 Choices made while building Phase 7 that go beyond or differ from DATABASE §5:
 
-- **Budgets are opt-in.** `tenants.monthly_budget_micros` NULL = no enforcement, so existing tenants
-  and tests keep working. `create_api_key.py --budget-usd` / `set_budget.py` set it.
+- **Budgets are mandatory** (changed 2026-12-22 after review). `tenants.monthly_budget_micros` is
+  NOT NULL; migration 0003 gave existing tenants $10. New tenants get
+  `MC_DEFAULT_MONTHLY_BUDGET_USD` (default 10) unless `create_api_key.py --budget-usd` says otherwise;
+  `set_budget.py` changes it. There is no unlimited option.
 - **Cost rounds up** (`ceil`), not `//` as DATABASE §1 says, so rounding never undercharges.
 - **Failure accounting.** Failed before any output → hold released, nothing charged. Success or
   mid-stream failure/disconnect → charged actual usage, or the full reservation estimate (flagged
@@ -80,7 +82,6 @@ Choices made while building Phase 7 that go beyond or differ from DATABASE §5:
   its hold swept; settle still charges the actual cost afterwards, but the budget was briefly
   under-reserved.
 - **Prices in `config/models.yaml` are unverified** (from memory); check before trusting costs.
-- A budgeted request has `max_tokens` injected/lowered to the model cap. Not applied to
-  unbudgeted tenants.
+- Every request has `max_tokens` injected/lowered to the model cap.
 - Mid-month limit change: `set_budget.py` updates the current row; otherwise the row keeps the
   limit it was created with.

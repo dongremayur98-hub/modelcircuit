@@ -33,7 +33,7 @@ Nothing is ✅ until it has been re-reviewed against the criteria in ENGINEERING
 | 4 | PostgreSQL, SQLAlchemy, migrations | 🟡 | 3 of 12 planned tables; migration 0001 applied locally |
 | 5 | API key auth, multi-tenancy | 🟡 | Hashed keys, Redis cache, revocation column. No revoke tooling (F9); F6 open |
 | 6 | Model routing, rate limiting | 🟡 | Static YAML aliases; RPM only, fails open (D4, F4) |
-| 7 | Budget reservation, usage reconciliation | 🟡 | Built 2026-12-22: monthly per-tenant budget, atomic reserve → settle/release, expiry sweeper, cost on usage rows, 402/503. Prices unverified (F10). Tenants without a budget are still unlimited. Not built: `request_logs`, per-attempt usage rows, batching (F7), usage/budget read API |
+| 7 | Budget reservation, usage reconciliation | 🟡 | Built 2026-12-22: monthly per-tenant budget, atomic reserve → settle/release, expiry sweeper, cost on usage rows, 402/503. Prices unverified (F10). Not built: `request_logs`, per-attempt usage rows, batching (F7), usage/budget read API |
 | 8 | Retries, timeouts, fallback | 🟡 | Bounded retries with jitter, timeouts. F1 (unsafe retries) open; no fallback, no circuit breaker |
 | 9 | Metrics, tracing, dashboards | ⬜ | Only structured logs + request IDs |
 | 10 | Docker, CI, load testing | 🟡 | Dockerfile + Compose (unverified locally, no Docker on dev Mac), GitHub Actions CI green. No load tests |
@@ -75,5 +75,7 @@ See [DEVIATIONS.md §3](DEVIATIONS.md#3-defects-and-limitations-found-in-review)
 |---|---|---|
 | 2026-12-19 | Local dev uses Homebrew Postgres 16 + Redis (no Docker on this Mac) | User |
 | 2026-12-22 | Start Phase 7 before the P2 re-gate of phases 1–6 and before D1–D7 review | User |
-| 2026-12-22 | Phase 7: tenants without `monthly_budget_micros` are unlimited (opt-in budgets); `NULL` = no cap | Claude, pending review |
-| — | D1–D7 in DEVIATIONS §2 | Pending user review |
+| 2026-12-22 | D1: `/health`, `/ready` canonical, `z` aliases kept | User |
+| 2026-12-22 | D4: rate limiter configurable, default fail closed | User |
+| 2026-12-22 | Budgets mandatory for every tenant, default $10/month via `MC_DEFAULT_MONTHLY_BUDGET_USD` | User |
+| — | D2, D3, D5, D6, D7 in DEVIATIONS §2 | Pending user review |

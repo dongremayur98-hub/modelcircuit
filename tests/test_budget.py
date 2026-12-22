@@ -23,7 +23,7 @@ COMPLETION = {
 ACTUAL_COST = 150 + 300  # 1000 * 0.15 + 500 * 0.60 micro-USD
 
 
-async def set_budget(gw: Gateway, micros: int | None) -> None:
+async def set_budget(gw: Gateway, micros: int) -> None:
     async with gw.app.state.sessionmaker() as session:
         await session.execute(update(Tenant).values(monthly_budget_micros=micros))
         await session.commit()
@@ -120,18 +120,6 @@ async def test_sweeper_returns_expired_hold_and_late_settle_charges_once(gw: Gat
 
 
 # --- through the HTTP API -----------------------------------------------------------------
-
-
-async def test_non_budgeted_tenant_is_untouched(gw: Gateway, upstream: respx.MockRouter) -> None:
-    route = upstream.post(URL).respond(200, json=COMPLETION)
-    resp = await gw.client.post("/v1/chat/completions", json=chat_body(), headers=gw.auth())
-    assert resp.status_code == 200
-    assert "max_tokens" not in route.calls.last.request.content.decode()
-    await gw.drain_usage()
-    async with gw.app.state.sessionmaker() as session:
-        row = (await session.execute(select(UsageRecord))).scalar_one()
-        assert row.cost_micros == ACTUAL_COST and not row.cost_is_estimate
-        assert (await session.execute(select(Budget))).first() is None
 
 
 async def test_success_settles_actual_cost(gw: Gateway, upstream: respx.MockRouter) -> None:

@@ -51,19 +51,17 @@ async def chat_completions(
         )
 
     request_id = get_request_id()
-    reservation = None
-    if auth.monthly_budget_micros is not None:
-        # Reserve the worst-case cost before spending anything. Fails closed (402 / 503).
-        max_out = apply_output_cap(body, route.max_output_tokens)
-        estimate = max(
-            1,
-            cost_micros(estimate_prompt_tokens(body), route.input_price_per_mtok)
-            + cost_micros(max_out, route.output_price_per_mtok),
-        )
-        budgets: BudgetService = state.budgets
-        reservation = await budgets.reserve(
-            auth.tenant_id, request_id, estimate, auth.monthly_budget_micros
-        )
+    # Reserve the worst-case cost before spending anything. Fails closed (402 / 503).
+    max_out = apply_output_cap(body, route.max_output_tokens)
+    estimate = max(
+        1,
+        cost_micros(estimate_prompt_tokens(body), route.input_price_per_mtok)
+        + cost_micros(max_out, route.output_price_per_mtok),
+    )
+    budgets: BudgetService = state.budgets
+    reservation = await budgets.reserve(
+        auth.tenant_id, request_id, estimate, auth.monthly_budget_micros
+    )
 
     recorder: UsageRecorder = state.recorder
     event = UsageEvent(

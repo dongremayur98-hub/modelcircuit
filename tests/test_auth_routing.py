@@ -59,13 +59,15 @@ async def test_list_models(gw: Gateway) -> None:
 
 
 async def test_request_id_is_echoed(gw: Gateway) -> None:
-    resp = await gw.client.get("/healthz", headers={"X-Request-ID": "abc-123"})
+    resp = await gw.client.get("/health", headers={"X-Request-ID": "abc-123"})
     assert resp.headers["x-request-id"] == "abc-123"
-    resp = await gw.client.get("/healthz", headers={"X-Request-ID": "bad id!"})
+    resp = await gw.client.get("/healthz", headers={"X-Request-ID": "bad id!"})  # z alias
     assert resp.headers["x-request-id"] != "bad id!"
 
 
 async def test_readyz(gw: Gateway) -> None:
-    resp = await gw.client.get("/readyz")
+    resp = await gw.client.get("/ready")
+    assert resp.status_code == 200
+    resp = await gw.client.get("/readyz")  # z alias
     assert resp.status_code == 200
     assert resp.json()["checks"] == {"database": "ok", "redis": "ok"}

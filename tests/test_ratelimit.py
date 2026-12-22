@@ -35,12 +35,19 @@ async def test_zero_limit_is_unlimited() -> None:
     await RedisRateLimiter(Boom()).check("t", 0)  # type: ignore[arg-type]
 
 
-async def test_fails_open_when_redis_is_down() -> None:
-    class Down:
-        def pipeline(self, **_: object) -> None:
-            raise RedisConnectionError("down")
+class _Down:
+    def pipeline(self, **_: object) -> None:
+        raise RedisConnectionError("down")
 
-    await RedisRateLimiter(Down()).check("t", 1)  # type: ignore[arg-type]
+
+async def test_fails_open_when_configured() -> None:
+    await RedisRateLimiter(_Down(), fail_open=True).check("t", 1)  # type: ignore[arg-type]
+
+
+async def test_fails_closed_by_default_when_redis_is_down() -> None:
+    with pytest.raises(GatewayError) as exc:
+        await RedisRateLimiter(_Down()).check("t", 1)  # type: ignore[arg-type]
+    assert exc.value.status_code == 503 and exc.value.code == "policy_unavailable"
 
 
 async def test_limiter_counts_per_tenant(gw: Gateway) -> None:

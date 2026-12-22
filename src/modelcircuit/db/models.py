@@ -31,8 +31,8 @@ class Tenant(Base):
     name: Mapped[str] = mapped_column(String(200), unique=True)
     # Requests per minute across all of the tenant's keys; 0 means unlimited.
     rpm_limit: Mapped[int] = mapped_column(Integer, default=60)
-    # Monthly spend cap in micro-USD (1 USD = 1_000_000). NULL means no budget is enforced.
-    monthly_budget_micros: Mapped[int | None] = mapped_column(BigInteger)
+    # Monthly spend cap in micro-USD (1 USD = 1_000_000). Every tenant has one.
+    monthly_budget_micros: Mapped[int] = mapped_column(BigInteger)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

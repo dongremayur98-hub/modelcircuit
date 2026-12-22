@@ -16,6 +16,7 @@ from modelcircuit.errors import GatewayError
 
 KEY_PREFIX = "mc_"
 _CACHE_PREFIX = "mc:auth:"
+DEFAULT_MONTHLY_BUDGET_MICROS = 10_000_000  # $10; callers normally pass the configured default
 
 log = structlog.get_logger(__name__)
 
@@ -33,8 +34,8 @@ class AuthContext:
     tenant_id: str
     api_key_id: str
     rpm_limit: int
-    # Monthly spend cap in micro-USD; None = no budget enforced.
-    monthly_budget_micros: int | None = None
+    # Monthly spend cap in micro-USD.
+    monthly_budget_micros: int
 
 
 def invalid_key_error() -> GatewayError:
@@ -100,7 +101,12 @@ class ApiKeyAuthenticator:
         except RedisError:
             log.warning("auth_cache_unavailable", op="get")
             return None
-        return AuthContext(**json.loads(raw)) if raw else None
+        if not raw:
+            return None
+        try:
+            return AuthContext(**json.loads(raw))
+        except (TypeError, ValueError):  # entry written by an older version: treat as a miss
+            return None
 
     async def _cache_set(self, key_hash: str, ctx: AuthContext) -> None:
         try:
@@ -114,7 +120,7 @@ async def create_tenant_with_key(
     tenant_name: str,
     rpm_limit: int = 60,
     key_name: str | None = None,
-    monthly_budget_micros: int | None = None,
+    monthly_budget_micros: int = DEFAULT_MONTHLY_BUDGET_MICROS,
 ) -> tuple[Tenant, str]:
     """Creates a tenant and its first API key. Returns the raw key, which is not stored."""
     tenant = Tenant(

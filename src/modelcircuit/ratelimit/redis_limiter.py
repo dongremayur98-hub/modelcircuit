@@ -17,12 +17,14 @@ WINDOW_S = 60
 class RedisRateLimiter:
     """One counter per tenant per minute, `mc:rl:{tenant}:{window}`, incremented atomically.
 
-    Fails open: if Redis is unreachable the request is allowed and a warning is logged,
-    so a Redis outage does not take the whole gateway down.
+    If Redis is unreachable: `fail_open=False` (default) rejects with 503 `policy_unavailable`;
+    `fail_open=True` allows the request, so a Redis outage does not take the gateway down but
+    limits are not enforced meanwhile.
     """
 
-    def __init__(self, redis: Redis) -> None:
+    def __init__(self, redis: Redis, *, fail_open: bool = False) -> None:
         self._redis = redis
+        self._fail_open = fail_open
 
     async def check(self, tenant_id: str, rpm_limit: int) -> None:
         if rpm_limit <= 0:
@@ -36,8 +38,15 @@ class RedisRateLimiter:
                 pipe.expire(key, WINDOW_S * 2)
                 count, _ = await pipe.execute()
         except RedisError:
-            log.warning("rate_limiter_unavailable", tenant_id=tenant_id)
-            return
+            log.warning("rate_limiter_unavailable", tenant_id=tenant_id, fail_open=self._fail_open)
+            if self._fail_open:
+                return
+            raise GatewayError(
+                503,
+                "Rate limit could not be verified; request rejected.",
+                "server_error",
+                "policy_unavailable",
+            ) from None
         if int(count) > rpm_limit:
             retry_after = max(1, math.ceil((window + 1) * WINDOW_S - now))
             raise GatewayError(

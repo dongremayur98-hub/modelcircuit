@@ -7,7 +7,7 @@ per-tenant API keys, model routing, rate limits, retries, streaming and usage tr
 
 - `POST /v1/chat/completions`: OpenAI wire format, streaming (SSE) and non-streaming.
 - `GET /v1/models`: models from `config/models.yaml` whose provider is configured.
-- `GET /healthz` (liveness) and `GET /readyz` (Postgres and Redis reachable).
+- `GET /health` (liveness) and `GET /ready` (Postgres and Redis reachable); `/healthz` and `/readyz` are aliases.
 - **Auth**: `Authorization: Bearer mc_...`. Keys are stored as SHA-256 hashes; lookups are cached
   in Redis.
 - **Routing**: the `model` field maps to a provider and upstream model via `config/models.yaml`.

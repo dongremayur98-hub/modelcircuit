@@ -156,7 +156,7 @@ Errors: 401.
 
 ## 5. `GET /health` and `GET /ready`
 
-Currently served as `/healthz` and `/readyz` (D1). No auth. Not under `/v1`.
+Served as `/health` and `/ready`; `/healthz` and `/readyz` are aliases (D1). No auth. Not under `/v1`.
 
 | Endpoint | Meaning | 200 body | Failure |
 |---|---|---|---|

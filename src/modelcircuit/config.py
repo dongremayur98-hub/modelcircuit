@@ -1,5 +1,7 @@
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -33,6 +35,12 @@ class Settings(BaseSettings):
     # Budget reservations: an unfinished request's hold is returned after this long.
     budget_reservation_ttl_s: int = 360
     budget_sweep_interval_s: float = 30.0
+
+    # What the rate limiter does when Redis is unreachable.
+    ratelimit_fail_mode: Literal["open", "closed"] = "closed"
+
+    # Monthly budget (USD) given to a tenant created without an explicit one.
+    default_monthly_budget_usd: Decimal = Decimal("10")
 
     # Auth cache TTL (API key -> tenant) in Redis
     auth_cache_ttl_s: int = 60

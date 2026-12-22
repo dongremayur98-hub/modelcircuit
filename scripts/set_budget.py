@@ -1,6 +1,6 @@
 """Set a tenant's monthly budget (USD), including the current month's budget row.
 
-Usage: uv run python scripts/set_budget.py <tenant-name> <usd | none>
+Usage: uv run python scripts/set_budget.py <tenant-name> <usd>
 
 Auth results are cached in Redis for up to MC_AUTH_CACHE_TTL_S seconds, so a changed limit
 reaches the gateway within that time.
@@ -21,9 +21,9 @@ from modelcircuit.db.session import create_engine, create_sessionmaker
 async def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tenant")
-    parser.add_argument("usd", help="monthly limit in USD, or 'none' to remove the budget")
+    parser.add_argument("usd", help="monthly limit in USD")
     args = parser.parse_args()
-    micros = None if args.usd == "none" else int(Decimal(args.usd) * 1_000_000)
+    micros = int(Decimal(args.usd) * 1_000_000)
 
     engine = create_engine(get_settings().database_url)
     try:
@@ -34,15 +34,14 @@ async def main() -> None:
             if tenant is None:
                 raise SystemExit(f"no such tenant: {args.tenant}")
             tenant.monthly_budget_micros = micros
-            if micros is not None:
-                await session.execute(
-                    update(Budget)
-                    .where(Budget.tenant_id == tenant.id, Budget.period_start == current_period())
-                    .values(limit_micros=micros)
-                )
+            await session.execute(
+                update(Budget)
+                .where(Budget.tenant_id == tenant.id, Budget.period_start == current_period())
+                .values(limit_micros=micros)
+            )
     finally:
         await engine.dispose()
-    print(f"{args.tenant}: monthly budget = {args.usd}" + (" USD" if micros is not None else ""))
+    print(f"{args.tenant}: monthly budget = {args.usd} USD")
 
 
 if __name__ == "__main__":

@@ -93,7 +93,9 @@ def create_app(settings: Settings | None = None, *, redis_client: Redis | None =
         app.state.authenticator = ApiKeyAuthenticator(
             sessionmaker, redis, settings.auth_cache_ttl_s
         )
-        app.state.rate_limiter = RedisRateLimiter(redis)
+        app.state.rate_limiter = RedisRateLimiter(
+            redis, fail_open=settings.ratelimit_fail_mode == "open"
+        )
         app.state.recorder = recorder
         app.state.budgets = budgets
 

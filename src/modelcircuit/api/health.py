@@ -5,14 +5,16 @@ from sqlalchemy import text
 router = APIRouter(tags=["health"])
 
 
-@router.get("/healthz")
-async def healthz() -> dict[str, str]:
+@router.get("/health")
+@router.get("/healthz", include_in_schema=False)
+async def health() -> dict[str, str]:
     """Liveness: the process is up."""
     return {"status": "ok"}
 
 
-@router.get("/readyz")
-async def readyz(request: Request) -> JSONResponse:
+@router.get("/ready")
+@router.get("/readyz", include_in_schema=False)
+async def ready(request: Request) -> JSONResponse:
     """Readiness: Postgres and Redis are reachable."""
     checks: dict[str, str] = {}
     try:

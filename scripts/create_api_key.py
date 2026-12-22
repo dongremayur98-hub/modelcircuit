@@ -13,6 +13,7 @@ from modelcircuit.db.session import create_engine, create_sessionmaker
 
 
 async def main() -> None:
+    settings = get_settings()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tenant")
     parser.add_argument("--rpm", type=int, default=60, help="requests per minute, 0 = unlimited")
@@ -20,12 +21,13 @@ async def main() -> None:
         "--budget-usd",
         type=Decimal,
         default=None,
-        help="monthly spend cap in USD; omit for no budget (unlimited spend)",
+        help="monthly spend cap in USD (default: MC_DEFAULT_MONTHLY_BUDGET_USD)",
     )
     args = parser.parse_args()
-    budget = None if args.budget_usd is None else int(args.budget_usd * 1_000_000)
+    usd = args.budget_usd if args.budget_usd is not None else settings.default_monthly_budget_usd
+    budget = int(usd * 1_000_000)
 
-    engine = create_engine(get_settings().database_url)
+    engine = create_engine(settings.database_url)
     try:
         async with create_sessionmaker(engine)() as session:
             tenant, key = await create_tenant_with_key(
@@ -33,10 +35,7 @@ async def main() -> None:
             )
     finally:
         await engine.dispose()
-    budget_text = f"{args.budget_usd} USD/month" if budget is not None else "none (unlimited)"
-    print(
-        f"tenant: {tenant.name} ({tenant.id}), rpm_limit={tenant.rpm_limit}, budget={budget_text}"
-    )
+    print(f"tenant: {tenant.name} ({tenant.id}), rpm_limit={tenant.rpm_limit}, budget={usd} USD")
     print(f"api key (shown once): {key}")
 
 
